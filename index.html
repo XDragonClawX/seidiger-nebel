@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Seidiger Nebel</title>
+<meta name="description" content="Seidige Rauchfäden im schwarzen Raum, live berechnet. Mit Maus oder Finger verwirbeln, Farben und Bewegung selbst einstellen.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nebel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#efe4da;--soft:#b3a39a;--kupfer:#d59a78;--grund:rgba(20,16,15,.86);--linie:rgba(239,228,218,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:16px/1.45 "Albert Sans",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+body.ruhe{cursor:none}
+#hinweis,#fehler{position:fixed;left:16px;right:16px;margin:0;text-align:center;pointer-events:none}
+#hinweis{bottom:34px;padding-inline:60px;color:var(--soft);transition:opacity 1.6s}
+#hinweis.weg{opacity:0}
+#fehler{top:42%;font-size:18px}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--linie);border-radius:22px;min-height:44px;padding:0 18px;cursor:pointer}
+button:hover{border-color:var(--kupfer)}
+:focus-visible{outline:2px solid var(--kupfer);outline-offset:3px}
+#auf{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:0 18px 0 14px;background:var(--grund);display:flex;align-items:center;gap:9px;transition:opacity .8s}
+.ruhe #auf{opacity:.35}
+#auf:focus-visible,#auf:hover{opacity:1}
+#menue{position:fixed;right:16px;top:16px;bottom:16px;width:348px;display:flex;flex-direction:column;background:var(--grund);border:1px solid var(--linie);border-radius:20px;overflow:hidden}
+#menue header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px 22px}
+#menue h1{font-size:19px;font-weight:500;margin:0}
+#zu{width:44px;padding:0;border-color:transparent;display:grid;place-items:center}
+#inhalt{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 22px 20px;scrollbar-width:thin;scrollbar-color:var(--linie) transparent}
+#inhalt section+section{margin-top:20px;padding-top:16px;border-top:1px solid var(--linie)}
+h2{font-size:16px;font-weight:500;color:var(--kupfer);margin:0 0 8px}
+.zeile{display:flex;justify-content:space-between;margin-top:8px}
+output{color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer;display:block}
+input::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--kupfer) var(--p,50%),var(--linie) var(--p,50%))}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8px;border-radius:50%;background:var(--ink)}
+input::-moz-range-track{height:2px;background:var(--linie)}
+input::-moz-range-progress{height:2px;background:var(--kupfer)}
+input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--ink)}
+fieldset{border:0;margin:0 0 12px;padding:0}
+legend{padding:0;margin-bottom:6px}
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.wahl label{position:relative;display:flex;align-items:center;gap:9px;min-height:44px;padding:6px 12px;border:1px solid var(--linie);border-radius:12px;cursor:pointer;line-height:1.2}
+.wahl label:first-child:nth-last-child(odd){grid-column:1/-1}
+.wahl label:hover{border-color:var(--soft)}
+.wahl label:has(:checked){border-color:var(--kupfer);background:rgba(213,154,120,.14)}
+.wahl label:has(:focus-visible){outline:2px solid var(--kupfer);outline-offset:2px}
+.wahl input{position:absolute;opacity:0;pointer-events:none}
+.wahl i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--linie)}
+.reihe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.reihe button{padding:0 10px}
+@media (max-width:640px){
+ #hinweis{bottom:92px;padding:0}
+ #menue{left:8px;right:8px;top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(56%,480px)}
+}
+</style>
+</head>
+<body>
+<canvas id="bild" role="img" aria-label="Seidiger Nebel aus feinen Rauchfäden im schwarzen Raum"></canvas>
+<p id="hinweis">Zieh mit Maus oder Finger durch den Nebel</p>
+<p id="fehler" hidden>Dieser Browser kann den Nebel nicht zeichnen. Er braucht WebGL 2 mit Fließkomma-Texturen.</p>
+<button id="auf" aria-expanded="false" aria-controls="menue">
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 6h8M15 6h3M2 14h3M10 14h8"/><circle cx="12.5" cy="6" r="2.3"/><circle cx="7.5" cy="14" r="2.3"/></svg>
+Optionen</button>
+<div id="menue" role="dialog" aria-labelledby="titel" hidden>
+<header><h1 id="titel">Optionen</h1><button id="zu" aria-label="Optionen schließen"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14"/></svg></button></header>
+<div id="inhalt">
+<section><h2>Farben</h2><div id="g-farben"></div></section>
+<section><h2>Nebel</h2><div id="g-nebel"></div></section>
+<section><h2>Bewegung und Licht</h2><div id="g-bewegung"></div></section>
+<section class="reihe" aria-label="Aktionen"><button id="pause">Pause</button><button id="voll">Vollbild</button><button id="foto">Bild speichern</button><button id="reset">Zurücksetzen</button><button id="installieren" hidden>App installieren</button></section>
+</div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+// ───────────── Einstellungen ─────────────
+const ruhigeBewegung = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const klein = matchMedia('(pointer: coarse)').matches, P = klein ? 8 : 12;   // P: höchstens so viele Schwaden
+const REGLER = [ // Gruppe, Kennung, Name, von, bis, Vorgabe
+  ['farben', 'kraft', 'Farbkraft', 0, 200, 100],
+  ['farben', 'ton', 'Farbton', -100, 100, 0],
+  ['nebel', 'menge', 'Schwaden', 1, P, klein ? 6 : 8],
+  ['nebel', 'dichte', 'Dichte', 20, 200, 100],
+  ['nebel', 'schleier', 'Schleier dazwischen', 0, 100, 25],
+  ['bewegung', 'tempo', 'Tempo', 0, 200, ruhigeBewegung ? 25 : 100],
+  ['bewegung', 'wirbel', 'Wirbel', 0, 200, 100],
+  ['bewegung', 'funkeln', 'Funkeln', 0, 100, 30],
+];
+const FARBWELTEN = { // je Schwade zwei Pigmente
+  reel: ['Altrosa und Petrol', [[[.95, .55, .57], [.68, .30, .35]], [[.13, .53, .56], [.43, .71, .69]], [[.97, .49, .30], [.95, .67, .50]], [[.95, .84, .70], [.86, .62, .50]],
+    [[.95, .55, .57], [.68, .30, .35]], [[.74, .43, .51], [.91, .66, .62]], [[.97, .49, .30], [.95, .67, .50]], [[.13, .53, .56], [.43, .71, .69]], [[.95, .84, .70], [.86, .62, .50]]]],
+  glut: ['Glut', [[[.98, .42, .18], [.82, .20, .14]], [[.98, .76, .36], [.93, .50, .22]], [[.74, .15, .20], [.95, .45, .36]], [[.96, .86, .66], [.92, .62, .36]]]],
+  tiefsee: ['Tiefsee', [[[.10, .52, .64], [.30, .80, .82]], [[.18, .32, .78], [.38, .62, .94]], [[.42, .88, .76], [.14, .60, .60]], [[.80, .90, .92], [.44, .70, .82]]]],
+  nordlicht: ['Nordlicht', [[[.22, .88, .56], [.12, .58, .52]], [[.55, .32, .88], [.80, .52, .94]], [[.16, .66, .80], [.40, .90, .76]], [[.94, .44, .70], [.62, .34, .82]]]],
+  perlmutt: ['Perlmutt', [[[.92, .89, .84], [.66, .63, .62]], [[.78, .85, .91], [.56, .62, .70]], [[.94, .82, .77], [.74, .61, .59]]]],
+};
+const rgb = c => `rgb(${c.map(x => Math.round(x * 255))})`;
+const WAHL = [ // Gruppe, Kennung, Name, Möglichkeiten (erste = Vorgabe)
+  ['farben', 'welt', 'Farbwelt', Object.entries(FARBWELTEN).map(([k, [name, f]]) => [k, name, `linear-gradient(135deg,${rgb(f[0][0])} 25%,${rgb(f[1][0])} 55%,${rgb(f[2][0])} 85%)`])],
+  ['farben', 'mischung', 'Farben mischen sich', [['tinte', 'wie Tinte'], ['licht', 'wie Licht']]],
+  ['farben', 'grund', 'Hintergrund', [['schwarz', 'Schwarz', '#000'], ['sterne', 'Sterne', 'radial-gradient(circle at 35% 40%,#fff 0 7%,transparent 9%),radial-gradient(circle at 68% 65%,#cfd8ff 0 5%,transparent 7%),#000'], ['nacht', 'Nachtblau', 'linear-gradient(#16254a,#050914)'], ['pflaume', 'Pflaume', 'linear-gradient(#3a1836,#12060f)']]],
+  ['nebel', 'form', 'Gebaut aus', [['faden', 'Seidenfäden'], ['teilchen', 'Teilchen']]],
+];
+const wert = {};
+let nachmessen = () => {};
+let gespeichert = {};
+try { gespeichert = JSON.parse(localStorage.getItem('nebel') || '{}') || {}; } catch (e) {}
+function merke() { try { localStorage.setItem('nebel', JSON.stringify(wert)); } catch (e) {} }
+for (const [gruppe, id, name, arten] of WAHL) {
+  $('g-' + gruppe).insertAdjacentHTML('beforeend', `<fieldset><legend>${name}</legend><div class="wahl">` + arten.map(([k, text, muster]) =>
+    `<label><input type="radio" name="${id}" value="${k}">${muster ? `<i style="background:${muster}"></i>` : ''}${text}</label>`).join('') + '</div></fieldset>');
+  waehle(id, arten.some(a => a[0] === gespeichert[id]) ? gespeichert[id] : arten[0][0]);
+  for (const e of document.getElementsByName(id)) e.addEventListener('change', () => { wert[id] = e.value; merke(); if (id === 'form') nachmessen(); });
+}
+function waehle(id, k) { wert[id] = k; for (const e of document.getElementsByName(id)) e.checked = e.value === k; }
+function setze(id, v, min, max) {
+  wert[id] = v;
+  $(id).value = v;
+  $(id).style.setProperty('--p', (v - min) / (max - min) * 100 + '%');
+  const text = id === 'menge' ? String(v) : id !== 'ton' ? v + ' %' : v === 0 ? 'neutral' : v > 0 ? 'wärmer' : 'kühler';
+  $(id + '-w').textContent = text; $(id).setAttribute('aria-valuetext', text);
+}
+for (const [gruppe, id, name, min, max, std] of REGLER) {
+  $('g-' + gruppe).insertAdjacentHTML('beforeend', `<div class="zeile"><label for="${id}">${name}</label><output id="${id}-w" for="${id}"></output></div><input type="range" id="${id}" min="${min}" max="${max}">`);
+  const g = gespeichert[id];
+  setze(id, Number.isFinite(g) ? Math.min(max, Math.max(min, g)) : std, min, max);
+  $(id).addEventListener('input', e => { setze(id, +e.target.value, min, max); merke(); });
+  if (id === 'menge') $(id).addEventListener('change', () => nachmessen());
+}
+
+// ───────────── WebGL ─────────────
+const canvas = $('bild');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
+if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
+  $('fehler').hidden = false; $('hinweis').hidden = true; $('auf').hidden = true;
+} else start();
+
+function start() {
+const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+const T = klein ? 256 : 288;      // Punkte entlang eines Fadens
+const S = klein ? 80 : 104;       // Fäden pro Schleier
+const ZWISCHEN = klein ? 4 : 7; // gezeichnete Fäden je berechnetem Faden
+const RINGE = klein ? 14 : 24, KNOTEN = 10, NV = RINGE * KNOTEN;
+const MODEN = 16, TAN = 0.42, DRIFT = 0.17;
+
+const KOPF = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+const int T=${T}, S=${S}, P=${P}, NV=${NV}, RINGE=${RINGE}, KNOTEN=${KNOTEN}, MODEN=${MODEN};
+`;
+const VOLL = KOPF + `out vec2 uv; void main(){ uv=vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position=vec4(uv*2.-1.,0,1); }`;
+
+// Strömung: Wirbelringe + divergenzfreie Wellen + Zeiger
+const SIM = KOPF + `
+uniform sampler2D uPos, uWirbel;
+uniform vec4 uE0[P], uE1[P], uE2[P], uE3[P];   // Quelle: Ort+Start, Richtung+Dauer, Radius/Bogen/Saat/Tempo, Achse+Stauchung
+uniform vec4 uK[MODEN]; uniform vec3 uA[MODEN];
+uniform vec4 uZeiger; uniform float uJetzt, uDt, uDrift;
+out vec4 o;
+vec3 strom(vec3 x){
+  vec3 v=vec3(0,0,uDrift);
+  for(int i=0;i<MODEN;i++) v+=uA[i]*cos(dot(uK[i].xyz,x)+uK[i].w);
+  for(int k=0;k<RINGE;k++){                       // nur Ringe in Reichweite auswerten
+    vec4 m=texelFetch(uWirbel,ivec2(k,2),0); vec3 e=x-m.xyz; float q=dot(e,e)*m.w;
+    if(m.w<=0.||q>=1.) continue;
+    vec3 w=vec3(0);
+    for(int i=k*KNOTEN;i<(k+1)*KNOTEN;i++){
+      vec4 a=texelFetch(uWirbel,ivec2(i,0),0);
+      vec3 r=x-a.xyz; float d=dot(r,r)+a.w;
+      w+=cross(texelFetch(uWirbel,ivec2(i,1),0).xyz,r)/(d*sqrt(d));
+    }
+    v+=w*(1.-smoothstep(.45,1.,q));
+  }
+  float t=max(-x.z,.3), s=.17*t; vec2 r=x.xy-uZeiger.xy*t, U=uZeiger.zw*t;
+  float q=dot(r,r)/(s*s);
+  v.xy+=exp(-q)*(U*(1.-2.*q)+2.*r*dot(U,r)/(s*s));
+  return v;
+}
+void main(){
+  ivec2 px=ivec2(gl_FragCoord.xy); int p=px.y/S;
+  float s=(float(px.y-p*S)+.5)/float(S);
+  vec4 e0=uE0[p], e1=uE1[p], e2=uE2[p], e3=uE3[p];
+  float geburt=e0.w+float(px.x)*e1.w/float(T), alter=uJetzt-geburt;
+  if(alter>=0. && alter<uDt){
+    vec3 b2=cross(e1.xyz,e3.xyz); float a=(s-.5)*e2.y+e2.z;
+    float g=uJetzt-alter, w=1.+.22*sin(3.*a+e2.z*5.+g*.31)+.1*sin(7.*a-g*.23);
+    w*=1.15-.75*s;                                  // spiralig gewickelt: mehrere Lagen ineinander
+    vec3 x=e0.xyz+(e3.xyz*cos(a)+b2*sin(a)*e3.w)*e2.x*w;
+    o=vec4(x+(e1.xyz*e2.w+strom(x)-vec3(0,0,uDrift))*alter,1); return;
+  }
+  if(alter<0.) alter+=e1.w;
+  vec3 x=texelFetch(uPos,px,0).xyz;
+  vec3 stoss=e1.xyz*e2.w*exp(-alter*.38);
+  o=vec4(x+uDt*(strom(x)+stoss),1);
+}`;
+
+// Gemeinsame Geometrie von Schleiern und Funken
+const GEO = `
+uniform sampler2D uPos; uniform vec4 uE0[P], uE1[P], uE2[P]; uniform float uDa[P];
+uniform mat3 uBlick; uniform vec3 uKam; uniform vec2 uProj; uniform float uJetzt;
+vec3 ort(int j,int s,int p){ return texelFetch(uPos,ivec2(clamp(j,0,T-1),p*S+clamp(s,0,S-1)),0).xyz; }
+float huelle(int j,int s,int p){
+  float a=uJetzt-uE0[p].w-float(j)*uE1[p].w/float(T); if(a<0.) a+=uE1[p].w; a/=uE1[p].w;
+  float g=float(j)/float(T-1), q=(float(s)+.5)/float(S);
+  return uDa[p]*smoothstep(0.,.07,a)*(1.-smoothstep(.28,.88,a))*smoothstep(0.,.14,g)*smoothstep(0.,.14,1.-g)
+        *smoothstep(0.,.2,q)*smoothstep(0.,.2,1.-q);
+}
+float flaeche(int p){ return uE2[p].y*uE2[p].x/float(S)*(uE2[p].w*.75)*uE1[p].w/float(T); }
+// 1 = entspannt, 0 = so weit gedehnt, dass nur noch Kanten zu sehen wären
+float zug(vec3 l,vec3 q,int p){
+  float a=(uE2[p].w*.75)*uE1[p].w/float(T)/max(length(l),1e-6), b=length(q)/(uE2[p].x*uE2[p].y*.75/float(S));
+  return smoothstep(.13,.4,a)/(1.+.012*b*b);
+}
+float scharf(float d){ return smoothstep(.8,1.9,d)*(1.-.85*smoothstep(4.6,8.,d)); }
+`;
+const SCHLEIER_V = KOPF + GEO + `
+layout(location=0) in vec2 aGitter;
+uniform vec3 uFarbeA[P], uFarbeB[P]; uniform float uNah;
+out vec2 vUV; out vec3 vB, vN, vF; out float vD;
+void main(){
+  int j=int(aGitter.x), s=int(aGitter.y), p=gl_InstanceID;
+  vec3 x=ort(j,s,p), q=(ort(j,s+1,p)-ort(j,s-1,p))*.5, l=(ort(j+1,s,p)-ort(j-1,s,p))*.5, n=cross(q,l);
+  float A=length(n), A0=flaeche(p);
+  vB=uBlick*(x-uKam); vN=uBlick*(n/max(A,1e-9));
+  float d=length(vB), w=scharf(d);
+  vD=pow(A0/max(A,A0*.12),.8)*huelle(j,s,p)*smoothstep(.25,.9,-vB.z)*exp(-max(d-2.5,0.)*.08)*mix(w,1.-w,uNah)*zug(l,q,p);
+  vUV=vec2(aGitter.y/float(S), aGitter.x/float(T));
+  float m=.5+.5*sin(vUV.x*7.+uE2[p].z*9.+4.*sin(vUV.y*9.+uE2[p].z));
+  vF=mix(uFarbeA[p],uFarbeB[p],m*m);
+  gl_Position=vec4(vB.xy*uProj,-vB.z*.5,-vB.z);
+  if(-vB.z<.12) gl_Position=vec4(0,0,-2,1);
+}`;
+const SCHLEIER_F = KOPF + `
+in vec2 vUV; in vec3 vB, vN, vF; in float vD; uniform sampler2D uHaar; uniform float uMenge, uNah, uLicht; out vec4 o;
+void main(){
+  if(vD<.0008) discard;
+  vec3 n=normalize(vN), b=-normalize(vB); float c=abs(dot(n,b));
+  vec2 h=texture(uHaar,vec2(vUV.x,vUV.y*.6)).rg;
+  float faden=mix(.1+2.1*h.r*h.r*(.35+h.g)+.5*h.g,1.,uNah*.6);
+  float falte=1./(c*1.1+.24);
+  float t=uMenge*vD*faden*falte;
+  vec3 l=normalize(vec3(-.35,.75,.55));
+  float licht=.5+.42*abs(dot(n,l))+.3*pow(1.-c,3.);
+  vec3 f=clamp(vF*licht,.004,.995); o=vec4((uLicht>.5?f:-log(f))*t,t);
+}`;
+
+// Haarfeine Fäden: Linien entlang der Strömung, dazwischen weich interpoliert
+const FADEN_V = KOPF + GEO + `
+uniform vec3 uFarbeA[P], uFarbeB[P]; uniform float uMenge, uLicht, uPunkt; uniform int uLagen; out vec4 vT;
+float h(float n){ return fract(sin(n*91.345)*47453.5453); }
+float biegung(vec3 a,vec3 b,vec3 c){ return dot(normalize(c-b+1e-9),normalize(b-a+1e-9)); }
+void main(){
+  int j=gl_VertexID, z=gl_InstanceID, p=z/((S-1)*uLagen); z-=p*(S-1)*uLagen;
+  int s=z/uLagen; float f=(float(z-s*uLagen)+h(float(z)+.5))/float(uLagen);
+  vec3 a=ort(j,s-1,p), b=ort(j,s,p), c=ort(j,s+1,p), d=ort(j,s+2,p);
+  vec3 x=b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a)));
+  vec3 v0=ort(j-1,s,p), v1=ort(j+1,s,p), q=c-b, l=(v1-v0)*.5, B=uBlick*(x-uKam);
+  float e=length(B), w=min((uE2[p].w*.75)*uE1[p].w/float(T)/max(length(l),1e-6),2.2)*zug(l,q,p);
+  w*=smoothstep(.4,.9,min(biegung(v0,b,v1),biegung(ort(j-1,s+1,p),c,ort(j+1,s+1,p)))); // Knicke verschwinden
+  float u=(float(s)+f)/float(S), v=float(j)/float(T), r=h(float(z)*1.7+float(p)*13.1);
+  float buendel=.35+1.1*pow(.5+.5*sin(u*37.+3.*sin(v*5.+float(p))+float(p)*2.),2.);
+  float t=uMenge*w*huelle(j,s,p)*scharf(e)*smoothstep(.25,.9,-B.z)*exp(-max(e-2.5,0.)*.08)*(.2+2.4*r*r*r)*buendel/e;
+  vec3 n=normalize(cross(q,l)+1e-9); float k=abs(dot(uBlick*n,B/e));
+  float licht=.55+.4*abs(dot(uBlick*n,normalize(vec3(-.35,.75,.55))))+.35*pow(1.-k,3.);
+  float m=.5+.5*sin(u*7.+uE2[p].z*9.+4.*sin(v*9.+uE2[p].z));
+  if(uPunkt>0.){                                   // Teilchen statt Linien
+    float g=h(float(z)*.731+float(j)*1.913+float(p)*7.7); t*=7.*g*g*g*g; gl_PointSize=uPunkt*(.7+1.1*g*g);
+  }
+  vec3 farbe=clamp(mix(uFarbeA[p],uFarbeB[p],m*m)*licht,.004,.995);
+  vT=vec4(uLicht>.5?farbe:-log(farbe),1.)*t;
+  gl_Position=-B.z<.12?vec4(0,0,-2,1):vec4(B.xy*uProj,-B.z*.5,-B.z);
+}`;
+const FADEN_F = KOPF + `in vec4 vT; uniform float uPunkt; out vec4 o; void main(){ o=vT; if(uPunkt>0.) o*=smoothstep(.5,.15,length(gl_PointCoord-.5)); }`;
+
+const FUNKEN_V = KOPF + GEO + `
+uniform float uAnzahl, uPx; uniform vec2 uGroesse; out vec2 q; out float vS; out vec2 vBild;
+float h(float n){ return fract(sin(n*127.1)*43758.5453); }
+void main(){
+  float i=float(gl_InstanceID), g=floor(i/5.);
+  int p=int(h(g+.3)*float(P));
+  int s=int(float(S)*(.2+.6*h(g+7.7))+(h(i+1.1)-.5)*12.), j=int(float(T)*(.08+.84*h(g+3.9))+(h(i+5.3)-.5)*26.);
+  vec3 x=ort(j,s,p), n=cross(ort(j,s+1,p)-ort(j,s-1,p), ort(j+1,s,p)-ort(j-1,s,p))*.25;
+  float A=length(n), A0=flaeche(p);
+  vec3 b=uBlick*(x-uKam); float d=length(b);
+  float c=abs(dot(uBlick*(n/max(A,1e-9)),b/d));
+  float kante=pow(A0/max(A,A0*.12),.8)/(c*1.1+.11)*huelle(j,s,p);
+  float glimm=pow(.5+.5*sin(uJetzt*(.5+.9*h(i+9.1))+6.283*h(i+2.2)),2.);
+  vS=smoothstep(.55,2.6,kante)*mix(.15,1.,glimm)*(.35+.65*h(i+4.4))*smoothstep(.8,1.6,-b.z)*(1.-smoothstep(5.,8.,d));
+  q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  float gr=clamp(210./d,34.,110.)*uPx*(.55+.6*vS);
+  vec2 m=b.xy*uProj/-b.z; vBild=m*.5+.5;
+  gl_Position=(vS<.02||i>=uAnzahl)?vec4(0,0,-2,1):vec4(m+q*gr/uGroesse,0,1);
+}`;
+const FUNKEN_F = KOPF + `
+in vec2 q; in float vS; in vec2 vBild; uniform sampler2D uWeich; out vec4 o;
+void main(){
+  float r=dot(q,q); vec2 a=abs(q);
+  float rauch=1.-exp(-2.*texture(uWeich,vBild+q*.02).a);
+  float kern=exp(-r*320.)*1.6+exp(-r*60.)*.35;
+  float strahl=(exp(-a.y*60.)*exp(-a.x*5.5)+exp(-a.x*60.)*exp(-a.y*5.5))*.95;
+  float hof=exp(-r*7.)*(.04+.3*rauch);
+  float rand=smoothstep(1.,.55,max(a.x,a.y));
+  o=vec4((vec3(1.,.93,.86)*kern+vec3(1.,.8,.66)*strahl+vec3(.95,.62,.47)*hof)*vS*rand,1);
+}`;
+
+const WEICH = KOPF + `in vec2 uv; uniform sampler2D uT; uniform vec2 uR; out vec4 o;
+void main(){ o=texture(uT,uv)*.227;
+ o+=(texture(uT,uv+uR*1.385)+texture(uT,uv-uR*1.385))*.316;
+ o+=(texture(uT,uv+uR*3.231)+texture(uT,uv-uR*3.231))*.0703; }`;
+
+// Farben werden als Pigment gemittelt, nicht als Licht addiert
+const MISCH = KOPF + `
+in vec2 uv; uniform sampler2D uSzene, uWeichT, uNahT; uniform float uKraft, uTon, uBlende, uZeit, uLicht, uSchleier, uSterne; uniform vec2 uGroesse; uniform vec3 uGrund; out vec4 o;
+float r1(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+vec3 pig(vec4 a){ vec3 m=a.rgb/max(a.a,1e-4); return uLicht>.5?m*1.08:exp(-m); }
+vec3 sterne(vec2 p){
+  p*=30.; vec2 z=floor(p); vec3 h=fract(sin(vec3(dot(z,vec2(127.1,311.7)),dot(z,vec2(269.5,183.3)),dot(z,vec2(419.2,371.9))))*43758.5453);
+  float d=length(p-z-.15-.7*h.xy)*uGroesse.y/30., g=max(uGroesse.y/900.,.8)*(.55+.9*fract(h.z*37.));
+  return mix(vec3(1.,.86,.74),vec3(.76,.86,1.),fract(h.z*91.))*step(.62,h.z)*exp(-d*d/(g*g))*(.12+.7*pow(fract(h.z*17.),4.))*(.8+.2*sin(uZeit*(.4+h.x)+h.y*40.));
+}
+void main(){
+  vec2 e=.5/uGroesse;
+  vec4 s=.25*(texture(uSzene,uv+e)+texture(uSzene,uv-e)+texture(uSzene,uv+vec2(e.x,-e.y))+texture(uSzene,uv+vec2(-e.x,e.y))), w=texture(uWeichT,uv), n=texture(uNahT,uv);
+  float d=s.a*1.2+w.a*.09*uSchleier, I=1.-exp(-d); I=I*I*1.3/(I+.2);
+  vec3 f=mix(pig(s+w*.05),pig(w),.4*smoothstep(0.,.05,w.a));
+  vec3 c=f*I*1.1+f*f*mix(.35,.9,uLicht)*smoothstep(.9,3.5,d);
+  float N=1.-exp(-n.a*.8); N=N*N/(N+.55);
+  c=c*(1.-.55*N*min(uSchleier,1.))+pig(n)*N*.28*uSchleier;
+  c+=pig(w)*(1.-exp(-w.a*.5))*.02*uSchleier;
+  float g=dot(c,vec3(.3,.55,.15));
+  c=max(mix(vec3(g),c,uKraft),0.);
+  c*=vec3(1.+.16*uTon,1.+.01*uTon,1.-.2*uTon);
+  c+=(uGrund*(.35+.9*uv.y)+(uSterne>0.?uSterne*sterne(gl_FragCoord.xy/uGroesse.y):vec3(0)))*(1.-.85*clamp(I+.6*N,0.,1.));
+  vec2 v=uv-.5; c*=1.-.5*dot(v,v);
+  o=vec4(c*uBlende+(r1(gl_FragCoord.xy+floor(uZeit*30.)*5.588)-.5)/200.,1);
+}`;
+
+function programm(v, f) {
+  const p = gl.createProgram();
+  for (const [t, q] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+    const s = gl.createShader(t); gl.shaderSource(s, q); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+    const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n);
+  }
+  return { p, u };
+}
+const pSim = programm(VOLL, SIM), pSchleier = programm(SCHLEIER_V, SCHLEIER_F), pFunken = programm(FUNKEN_V, FUNKEN_F), pFaden = programm(FADEN_V, FADEN_F),
+      pWeich = programm(VOLL, WEICH), pMisch = programm(VOLL, MISCH);
+
+function textur(b, h, intern, format, typ, daten, filter) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, intern, b, h, 0, format, typ, daten);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, filter);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function ziel(b, h, intern, typ, daten, filter) {
+  const t = textur(b, h, intern, gl.RGBA, typ, daten, filter), f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { t, f, b, h };
+}
+const binde = (e, t) => { gl.activeTexture(gl.TEXTURE0 + e); gl.bindTexture(gl.TEXTURE_2D, t); };
+
+// ───────────── Startzustand ─────────────
+const anfang = new Float32Array(T * S * P * 4);
+for (let i = 0; i < anfang.length; i += 4) anfang[i + 2] = 60;   // hinter der Kamera, unsichtbar
+let posA = ziel(T, S * P, gl.RGBA32F, gl.FLOAT, anfang, gl.NEAREST), posB = ziel(T, S * P, gl.RGBA32F, gl.FLOAT, null, gl.NEAREST);
+const wirbelDaten = new Float32Array(NV * 12), wirbelTex = textur(NV, 3, gl.RGBA32F, gl.RGBA, gl.FLOAT, wirbelDaten, gl.NEAREST);
+
+// Haarfeine Streifen quer zum Schleier
+const haarTex = (() => {
+  const B = 2048, H = 128, zeilen = 8, d = new Uint8Array(B * H * 4);
+  const reihe = (n, okt) => { // periodisches 1D-Rauschen
+    const o = new Float32Array(B);
+    for (let k = 0; k < okt; k++) {
+      const m = n << k, z = Float32Array.from({ length: m }, Math.random);
+      for (let x = 0; x < B; x++) { const p = x / B * m, i = p | 0, f = p - i, g = f * f * (3 - 2 * f); o[x] += (z[i] * (1 - g) + z[(i + 1) % m] * g) / okt; }
+    }
+    return o;
+  };
+  const fein = Array.from({ length: zeilen }, () => reihe(90, 3)), grob = Array.from({ length: zeilen }, () => reihe(11, 2));
+  for (let y = 0; y < H; y++) {
+    const p = y / H * zeilen, i = p | 0, f = p - i, g = f * f * (3 - 2 * f), k = (i + 1) % zeilen;
+    for (let x = 0; x < B; x++) {
+      const a = fein[i][x] * (1 - g) + fein[k][x] * g, b = grob[i][x] * (1 - g) + grob[k][x] * g, q = (y * B + x) * 4;
+      d[q] = Math.min(1, Math.max(0, (a - .3) * 2.5)) * 255; d[q + 1] = Math.min(1, Math.max(0, (b - .25) * 2)) * 255; d[q + 3] = 255;
+    }
+  }
+  const t = textur(B, H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, d, gl.LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  return t;
+})();
+
+// Gitter eines Schleiers
+const vaoLeer = gl.createVertexArray(), vaoGitter = gl.createVertexArray();
+gl.bindVertexArray(vaoGitter);
+const grob = [];                   // jeder zweite Punkt, für die unscharfe Ebene
+const gitter = new Float32Array(T * S * 2), index = new Uint16Array((T - 1) * (S - 1) * 6);
+for (let j = 0, k = 0; j < T; j++) for (let s = 0; s < S; s++) { gitter[k++] = j; gitter[k++] = s; }
+for (let j = 0, k = 0; j < T - 1; j++) for (let s = 0; s < S - 1; s++) {
+  const a = j * S + s; index[k++] = a; index[k++] = a + 1; index[k++] = a + S; index[k++] = a + 1; index[k++] = a + S + 1; index[k++] = a + S;
+}
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, gitter, gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+for (let j = 0; j < T - 2; j += 2) for (let s = 0; s < S - 2; s += 2) { const a = j * S + s, b = a + S * 2; grob.push(a, a + 2, b, a + 2, b + 2, b); }
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from([...index, ...grob]), gl.STATIC_DRAW);
+gl.bindVertexArray(vaoLeer);
+
+// ───────────── Vektoren ─────────────
+const zz = (a, b) => a + Math.random() * (b - a);
+const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+const kugel = () => norm([zz(-1, 1) + 1e-3, zz(-1, 1), zz(-1, 1)]);
+const quer = d => norm(kreuz(d, kugel()));
+
+// ───────────── Quellen ─────────────
+const farbeA = new Float32Array(P * 3), farbeB = new Float32Array(P * 3), da = new Float32Array(P), grund = [0, 0, 0];
+const GRUND = { schwarz: [0, 0, 0], sterne: [0, 0, 0], nacht: [.032, .058, .135], pflaume: [.105, .036, .088] };
+let sterne = 0;
+function gleite(f) {                                // Farben, Schwaden und Hintergrund weich überblenden
+  const folge = FARBWELTEN[wert.welt][1], g = GRUND[wert.grund];
+  for (let p = 0; p < P; p++) {
+    const [a, b] = folge[p % folge.length];
+    for (let k = 0; k < 3; k++) { farbeA[p * 3 + k] += (a[k] - farbeA[p * 3 + k]) * f; farbeB[p * 3 + k] += (b[k] - farbeB[p * 3 + k]) * f; }
+    da[p] += ((p < wert.menge ? 1 : 0) - da[p]) * f;
+  }
+  for (let k = 0; k < 3; k++) grund[k] += (g[k] - grund[k]) * f;
+  sterne += ((wert.grund === 'sterne' ? 1 : 0) - sterne) * f;
+}
+gleite(1);
+
+const VORLAUF = 28;
+let jetzt = -VORLAUF, seite = 1;
+const quellen = [], ringe = [];
+const E = [0, 1, 2, 3].map(() => new Float32Array(P * 4));
+
+function setzeQuelle(q, start, vorn) {
+  q.dauer = zz(12, 16);
+  const tiefe = vorn ? zz(3, 5.8) : zz(3.7, 6), mitte = Math.max(2, tiefe - DRIFT * q.dauer * .75), w = Math.max(canvas.clientWidth / canvas.clientHeight, .55);
+  seite = -seite;                                   // links und rechts abwechselnd, die Mitte bleibt frei
+  const win = (seite > 0 ? 0 : Math.PI) + zz(-1.15, 1.15), rad = zz(.5, 1);
+  const x = Math.cos(win) * rad * w * TAN * mitte, y = Math.sin(win) * rad * TAN * mitte * 1.05 - .15;
+  q.ort = [x, y, -tiefe];
+  const innen = norm([-x, -y, 0]);
+  q.dir = norm([innen[0] * .55 + zz(-.8, .8), innen[1] * .4 + zz(-.6, 1), zz(-.15, .55)]);
+  q.achse = quer(q.dir);
+  q.start = start; q.radius = zz(.24, .56); q.bogen = zz(7, 13); q.saat = zz(0, 6.28); q.tempo = zz(.28, .5); q.stauch = zz(.35, 1);
+  q.ring = start + zz(.3, 2);
+}
+for (let p = 0; p < P; p++) { const q = {}; setzeQuelle(q, 0, true); q.start = -VORLAUF - Math.random() * q.dauer * .9; q.ring = -VORLAUF + zz(0, 3); quellen.push(q); }
+
+// ───────────── Wirbelringe (Wirbelfäden, Biot-Savart) ─────────────
+for (let i = 0; i < RINGE; i++) ringe.push({ x: new Float64Array(KNOTEN * 3), staerke: 0, ab: -1e9, dauer: 1, kern: .02 });
+function neuerRing(ort, dir, radius, staerke, dauer) {
+  let r = ringe[0]; for (const k of ringe) if (k.ab + k.dauer < r.ab + r.dauer) r = k;
+  const a = quer(dir), b = kreuz(dir, a), kipp = zz(0, .35), ph = zz(0, 6.28);
+  for (let i = 0; i < KNOTEN; i++) {
+    const w = i / KNOTEN * 6.28318, c = Math.cos(w) * radius, s = Math.sin(w) * radius, h = Math.sin(w * 2 + ph) * radius * kipp;
+    for (let k = 0; k < 3; k++) r.x[i * 3 + k] = ort[k] + a[k] * c + b[k] * s + dir[k] * h;
+  }
+  r.staerke = staerke; r.ab = jetzt; r.dauer = dauer; r.kern = (radius * .42) ** 2;
+}
+const kVek = [], aVek = [], kDaten = new Float32Array(MODEN * 4), aDaten = new Float32Array(MODEN * 3), omega = [], phase = [];
+for (let i = 0; i < MODEN; i++) {
+  const f = i / (MODEN - 1), k = .7 * 13 ** f, d = kugel(), a = quer(d), amp = .1 * k ** -.8;
+  kVek.push(d.map(x => x * k)); aVek.push(a.map(x => x * amp)); aDaten.set(aVek[i], i * 3); omega.push(zz(-.25, .25) * k ** .6); phase.push(zz(0, 6.28));
+}
+function moden() {
+  for (let i = 0; i < MODEN; i++) { kDaten.set(kVek[i], i * 4); kDaten[i * 4 + 3] = (phase[i] + (omega[i] - kVek[i][2] * DRIFT) * jetzt) % 6.283185307; }
+}
+const vNeu = new Float64Array(NV * 3);
+function ringSchritt(dt) {
+  for (let r = 0, n = 0; r < RINGE; r++) {
+    const g = ringe[r], a = (jetzt - g.ab) / g.dauer, st = a >= 0 && a < 1 ? g.staerke * Math.min(1, a * 9) * Math.min(1, (1 - a) * 2.2) / 12.566 : 0;
+    for (let i = 0; i < KNOTEN; i++, n++) {
+      const v = (i + KNOTEN - 1) % KNOTEN * 3, w = (i + 1) % KNOTEN * 3;
+      for (let k = 0; k < 3; k++) { wirbelDaten[n * 4 + k] = g.x[i * 3 + k]; wirbelDaten[(NV + n) * 4 + k] = (g.x[w + k] - g.x[v + k]) * .5 * st; }
+      wirbelDaten[n * 4 + 3] = g.kern;
+    }
+    const m = [0, 0, 0]; let R = 0;
+    for (let i = 0; i < KNOTEN * 3; i++) m[i % 3] += g.x[i] / KNOTEN;
+    for (let i = 0; i < KNOTEN * 3; i++) R += (g.x[i] - m[i % 3]) ** 2 / KNOTEN;
+    wirbelDaten.set([...m, st ? 1 / (22 * R + .1) : 0], (NV * 2 + r) * 4);
+  }
+  const W = wirbelDaten;
+  for (let n = 0; n < NV; n++) {
+    const x = W[n * 4], y = W[n * 4 + 1], z = W[n * 4 + 2]; let u = 0, v = 0, w = DRIFT;
+    for (let i = 0; i < MODEN; i++) {
+      const c = Math.cos(kDaten[i * 4] * x + kDaten[i * 4 + 1] * y + kDaten[i * 4 + 2] * z + kDaten[i * 4 + 3]);
+      u += aDaten[i * 3] * c; v += aDaten[i * 3 + 1] * c; w += aDaten[i * 3 + 2] * c;
+    }
+    for (let m = 0; m < NV; m++) {
+      const q = (NV + m) * 4, gx = W[q], gy = W[q + 1], gz = W[q + 2]; if (gx === 0 && gy === 0 && gz === 0) continue;
+      const rx = x - W[m * 4], ry = y - W[m * 4 + 1], rz = z - W[m * 4 + 2], d = rx * rx + ry * ry + rz * rz + W[m * 4 + 3], f = 1 / (d * Math.sqrt(d));
+      u += (gy * rz - gz * ry) * f; v += (gz * rx - gx * rz) * f; w += (gx * ry - gy * rx) * f;
+    }
+    vNeu[n * 3] = u; vNeu[n * 3 + 1] = v; vNeu[n * 3 + 2] = w;
+  }
+  for (let r = 0, n = 0; r < RINGE; r++) for (let i = 0; i < KNOTEN * 3; i++, n++) ringe[r].x[i] += vNeu[n] * dt;
+}
+
+// ───────────── Zeiger ─────────────
+const zeiger = { x: 0, y: 0, vx: 0, vy: 0, t: 0, weg: 0, da: false };
+let blick = [1, 0, 0, 0, 1, 0, 0, 0, 1], kam = [0, 0, 0], laeuft = true, letzteRegung = performance.now(), beruehrt = false;
+canvas.addEventListener('pointermove', e => {
+  const h = innerHeight, x = (e.clientX * 2 - innerWidth) / h * TAN, y = -(e.clientY * 2 - h) / h * TAN, t = e.timeStamp;
+  if (zeiger.da && t > zeiger.t) {
+    const dt = Math.max((t - zeiger.t) / 1000, .004), f = Math.min(1, dt * 14);
+    const dx = x - zeiger.x, dy = y - zeiger.y;
+    let vx = dx / dt, vy = dy / dt; const l = Math.hypot(vx, vy), m = Math.min(1, .85 / (l || 1)); vx *= m; vy *= m;
+    zeiger.vx += (vx - zeiger.vx) * f; zeiger.vy += (vy - zeiger.vy) * f; zeiger.weg += Math.hypot(dx, dy);
+    if (zeiger.weg > .2 && l > .25 && laeuft) {       // schnelle Züge hinterlassen bleibende Wirbel
+      zeiger.weg = 0; const t = zz(2.3, 3.6);
+      neuerRing([x * t + kam[0], y * t + kam[1], -t], norm([vx, vy, zz(-.2, .2)]), .13 * t * zz(.7, 1.1), .28 * t * Math.min(1, l), 7);
+    }
+  }
+  Object.assign(zeiger, { x, y, t, da: true });
+  if (!beruehrt) { beruehrt = true; setTimeout(() => $('hinweis').classList.add('weg'), 1200); }
+});
+canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') zeiger.da = false; });
+for (const n of ['pointerleave', 'pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (n === 'pointerleave' || e.pointerType !== 'mouse') zeiger.da = false; });
+setTimeout(() => $('hinweis').classList.add('weg'), 9000);
+
+// ───────────── Schritt ─────────────
+function quellenUniforms(u) { ['uE0', 'uE1', 'uE2', 'uE3'].forEach((n, i) => u[n] && gl.uniform4fv(u[n], E[i])); }
+function schritt(dt) {
+  jetzt += dt;
+  quellen.forEach((q, p) => {
+    if (jetzt >= q.start + q.dauer) setzeQuelle(q, q.start + q.dauer, false);
+    const z = q.ort[2] + DRIFT * Math.max(0, jetzt - q.start);
+    if (jetzt > q.ring) {
+      q.ring = jetzt + zz(2.2, 4.5);
+      if (z < -1.2 && da[p] > .1) neuerRing([q.ort[0], q.ort[1], z], norm(q.dir.map(v => v + zz(-.35, .35))), q.radius * zz(.4, .95), q.radius * zz(1.3, 2.7) * wert.wirbel / 100, zz(6, 10));
+    }
+    E[0].set([q.ort[0], q.ort[1], z, q.start], p * 4); E[1].set([...q.dir, q.dauer], p * 4);
+    E[2].set([q.radius, q.bogen, q.saat, q.tempo], p * 4); E[3].set([...q.achse, q.stauch], p * 4);
+  });
+  moden(); ringSchritt(dt);
+  gl.useProgram(pSim.p); const u = pSim.u;
+  binde(1, wirbelTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NV, 3, gl.RGBA, gl.FLOAT, wirbelDaten);
+  binde(0, posA.t); gl.uniform1i(u.uPos, 0); gl.uniform1i(u.uWirbel, 1);
+  quellenUniforms(u);
+  gl.uniform4fv(u.uK, kDaten); gl.uniform3fv(u.uA, aDaten);
+  gl.uniform4f(u.uZeiger, zeiger.x, zeiger.y, zeiger.vx, zeiger.vy);
+  gl.uniform1f(u.uJetzt, jetzt); gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uDrift, DRIFT);
+  gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, posB.f); gl.viewport(0, 0, T, S * P);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  [posA, posB] = [posB, posA];
+}
+
+// ───────────── Bild ─────────────
+let lagen = ZWISCHEN, puffer = {}, skala = Math.min(devicePixelRatio || 1, 1.5);
+function groesse() {
+  const b = Math.max(2, Math.round(canvas.clientWidth * skala)), h = Math.max(2, Math.round(canvas.clientHeight * skala));
+  if (puffer.b === b && puffer.h === h) return;
+  for (const k of ['szene', 'w1', 'w2', 'n1', 'n2']) if (puffer[k]) { gl.deleteTexture(puffer[k].t); gl.deleteFramebuffer(puffer[k].f); }
+  canvas.width = b; canvas.height = h;
+  const neu = f => ziel(Math.max(1, Math.round(b / f)), Math.max(1, Math.round(h / f)), gl.RGBA16F, gl.HALF_FLOAT, null, gl.LINEAR);
+  puffer = { b, h, szene: neu(1), w1: neu(4), w2: neu(4), n1: neu(4), n2: neu(4) };
+}
+function weich(von, a, b, runden) {
+  gl.useProgram(pWeich.p); gl.uniform1i(pWeich.u.uT, 0); gl.viewport(0, 0, a.b, a.h);
+  let q = von;
+  for (let i = 0; i < runden; i++) for (const [z, x, y] of [[b, 1, 0], [a, 0, 1]]) {
+    binde(0, q.t); const s = 1 + i * .9; gl.uniform2f(pWeich.u.uR, x * s / a.b, y * s / a.h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.drawArrays(gl.TRIANGLES, 0, 3); q = z;
+  }
+}
+function geometrie(u) {
+  binde(0, posA.t); gl.uniform1i(u.uPos, 0); quellenUniforms(u); gl.uniform1fv(u.uDa, da);
+  gl.uniformMatrix3fv(u.uBlick, false, blick); gl.uniform3fv(u.uKam, kam);
+  gl.uniform2f(u.uProj, puffer.h / puffer.b / TAN, 1 / TAN); gl.uniform1f(u.uJetzt, jetzt);
+}
+function zeichne(blende) {
+  groesse();
+  let aktiv = P; while (aktiv > 1 && da[aktiv - 1] < .01) aktiv--;
+  const licht = wert.mischung === 'licht' ? 1 : 0, teilchen = wert.form === 'teilchen';
+  const g = Math.sin(jetzt * .071) * .07, n = Math.sin(jetzt * .053 + 1) * .05, r = Math.sin(jetzt * .037) * .09;
+  kam = [Math.sin(jetzt * .06) * .16, Math.sin(jetzt * .047 + 2) * .1, 0];
+  const [cg, sg, cn, sn, cr, sr] = [Math.cos(g), Math.sin(g), Math.cos(n), Math.sin(n), Math.cos(r), Math.sin(r)];
+  const X = [cg, 0, sg], Y = [sn * sg, cn, -sn * cg], Z = [-cn * sg, sn, cn * cg];   // Zeilen der Drehung
+  const X2 = X.map((v, i) => cr * v - sr * Y[i]), Y2 = X.map((v, i) => sr * v + cr * Y[i]);
+  blick = [X2[0], Y2[0], Z[0], X2[1], Y2[1], Z[1], X2[2], Y2[2], Z[2]];
+
+  gl.useProgram(pSchleier.p); const u = pSchleier.u; geometrie(u);
+  binde(1, haarTex); gl.uniform1i(u.uHaar, 1);
+  gl.uniform3fv(u.uFarbeA, farbeA); gl.uniform3fv(u.uFarbeB, farbeB);
+  gl.uniform1f(u.uLicht, licht); gl.uniform1f(u.uMenge, .07 * wert.dichte / 100);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0); gl.bindVertexArray(vaoGitter);
+  for (const [z, nah] of [[puffer.w1, 0], [puffer.n1, 1]]) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.viewport(0, 0, z.b, z.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1f(u.uNah, nah);
+    gl.drawElementsInstanced(gl.TRIANGLES, nah ? grob.length : index.length, gl.UNSIGNED_SHORT, nah ? index.length * 2 : 0, aktiv);
+  }
+  gl.bindVertexArray(vaoLeer);
+  gl.useProgram(pFaden.p); geometrie(pFaden.u);
+  gl.uniform3fv(pFaden.u.uFarbeA, farbeA); gl.uniform3fv(pFaden.u.uFarbeB, farbeB);
+  gl.uniform1f(pFaden.u.uMenge, .42 * wert.dichte / 100 * puffer.h / 900 * 7 / lagen); gl.uniform1i(pFaden.u.uLagen, lagen);
+  gl.uniform1f(pFaden.u.uLicht, licht); gl.uniform1f(pFaden.u.uPunkt, teilchen ? 2.6 * Math.max(puffer.h / canvas.clientHeight, .7) : 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, puffer.szene.f); gl.viewport(0, 0, puffer.b, puffer.h); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArraysInstanced(teilchen ? gl.POINTS : gl.LINE_STRIP, 0, T, aktiv * (S - 1) * lagen);
+  gl.disable(gl.BLEND);
+  weich(puffer.w1, puffer.w1, puffer.w2, 1); weich(puffer.n1, puffer.n1, puffer.n2, 4);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, puffer.b, puffer.h);
+  gl.useProgram(pMisch.p); const m = pMisch.u;
+  binde(0, puffer.szene.t); binde(1, puffer.w1.t); binde(2, puffer.n1.t);
+  gl.uniform1i(m.uSzene, 0); gl.uniform1i(m.uWeichT, 1); gl.uniform1i(m.uNahT, 2);
+  gl.uniform2f(m.uGroesse, puffer.b, puffer.h);
+  gl.uniform1f(m.uKraft, wert.kraft / 100 * 1.15); gl.uniform1f(m.uTon, wert.ton / 100); gl.uniform1f(m.uBlende, blende); gl.uniform1f(m.uZeit, jetzt);
+  gl.uniform1f(m.uLicht, licht); gl.uniform1f(m.uSchleier, wert.schleier / 25); gl.uniform1f(m.uSterne, sterne); gl.uniform3fv(m.uGrund, grund);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  const anzahl = Math.round(wert.funkeln / 100 * 78 * P);
+  if (anzahl) {
+    gl.useProgram(pFunken.p); const f = pFunken.u; geometrie(f);
+    binde(1, puffer.w1.t); gl.uniform1i(f.uWeich, 1);
+    gl.uniform1f(f.uAnzahl, anzahl); gl.uniform1f(f.uPx, puffer.h / canvas.clientHeight); gl.uniform2f(f.uGroesse, puffer.b, puffer.h);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); gl.blendColor(0, 0, 0, blende);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, anzahl);
+    gl.disable(gl.BLEND);
+  }
+}
+
+// ───────────── Schleife ─────────────
+let vorher = 0, blende = 0, mittel = 0, bester = 1e9, proben = -20, messen = true, uhr = 0, vorige = null;
+// Misst die echte Rechenzeit der Grafikkarte und passt Auflösung und Fadenzahl daran an.
+// Es zählt der beste Wert aus mehreren Bildern, damit Nebenlast nicht mitzählt.
+const punkt = new Uint8Array(4);
+function fertigRechnen() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, punkt); }
+function auswerten(ms) {
+  if (++proben <= 0) return;                         // erst warmlaufen
+  bester = Math.min(bester, ms); if (proben < 24) return;
+  mittel = bester; bester = 1e9; proben = -4;
+  if (vorige && mittel > vorige.mittel * .88) {      // Senkung brachte nichts: zurück zur vollen Schärfe
+    ({ skala, lagen } = vorige); vorige = null; messen = false; return;
+  }
+  vorige = { mittel, skala, lagen };
+  if (mittel < 24) messen = false;
+  else if (skala > .75) skala = Math.max(.75, skala * Math.max(.7, Math.sqrt(18 / mittel)));
+  else if (lagen > 2) lagen = Math.max(2, lagen >> 1);
+  else if (skala > .5) skala = .5;
+  else messen = false;
+}
+addEventListener('resize', () => { clearTimeout(uhr); uhr = setTimeout(nachmessen, 400); });
+nachmessen = () => { skala = Math.min(devicePixelRatio || 1, 1.5); lagen = ZWISCHEN; bester = 1e9; proben = -10; vorige = null; messen = true; };
+let foto = false;
+function speichern() {                              // direkt nach dem Zeichnen, sonst ist die Fläche leer
+  foto = false;
+  canvas.toBlob(b => {
+    if (!b) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'nebel.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+}
+function bild(t) {
+  requestAnimationFrame(bild);
+  const roh = vorher ? (t - vorher) / 1000 : 1 / 60; vorher = t;
+  if (jetzt < 0) { for (let i = 0; i < 12 && jetzt < 0; i++) schritt(1 / 20); return; }
+  let a = 0; if (messen) { fertigRechnen(); a = performance.now(); }
+  blende += (1 - blende) * Math.min(1, roh * .9);
+  const ab = Math.exp(-roh * 3.5); zeiger.vx *= ab; zeiger.vy *= ab;
+  if (laeuft && wert.tempo > 0) schritt(Math.min(roh, 1 / 24) * wert.tempo / 100);
+  gleite(Math.min(1, roh * 2.5));
+  zeichne(blende);
+  if (foto) speichern();
+  if (messen) { fertigRechnen(); auswerten(performance.now() - a); }
+  document.body.classList.toggle('ruhe', t - letzteRegung > 3500 && $('menue').hidden);
+}
+requestAnimationFrame(bild);
+canvas.addEventListener('webglcontextlost', () => { $('fehler').textContent = 'Die Grafikkarte hat den Nebel angehalten. Lade die Seite neu.'; $('fehler').hidden = false; });
+
+// ───────────── Bedienung ─────────────
+for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, () => letzteRegung = performance.now());
+function menue(offen) { $('menue').hidden = !offen; $('auf').hidden = offen; $('auf').setAttribute('aria-expanded', offen); if (offen) $('zu').focus({ preventScroll: true }); }
+function pause() { laeuft = !laeuft; $('pause').textContent = laeuft ? 'Pause' : 'Weiter'; }
+function vollbild() { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => { $('voll').hidden = true; }); }
+$('auf').onclick = () => menue(true);
+$('zu').onclick = () => { menue(false); $('auf').focus(); };
+$('foto').onclick = () => { foto = true; };
+$('pause').onclick = pause;
+$('voll').hidden = !document.fullscreenEnabled; $('voll').onclick = vollbild;
+document.addEventListener('fullscreenchange', () => $('voll').textContent = document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild');
+$('reset').onclick = () => {
+  for (const [, id, , arten] of WAHL) waehle(id, arten[0][0]);
+  for (const [, id, , min, max, std] of REGLER) setze(id, std, min, max);
+  try { localStorage.removeItem('nebel'); } catch (e) {}
+  nachmessen();
+};
+let einladung = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); einladung = e; $('installieren').hidden = false; });
+addEventListener('appinstalled', () => { $('installieren').hidden = true; });
+$('installieren').onclick = async () => { if (einladung) { einladung.prompt(); await einladung.userChoice; einladung = null; $('installieren').hidden = true; } };
+canvas.addEventListener('click', () => menue(false));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' && !$('menue').hidden) { menue(false); $('auf').focus(); }
+  else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); pause(); }
+  else if (e.key === 'o') menue($('menue').hidden);
+  else if (e.key === 'f' && document.fullscreenEnabled) vollbild();
+});
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
