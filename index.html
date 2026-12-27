@@ -25,7 +25,8 @@ body.ruhe{cursor:none}
 #hinweis{bottom:34px;padding-inline:60px;color:var(--soft);transition:opacity 1.6s}
 #hinweis.weg{opacity:0}
 #atemwort{position:fixed;left:0;right:0;bottom:92px;margin:0;text-align:center;font-size:24px;pointer-events:none;opacity:0;transition:opacity .7s;text-shadow:0 0 14px #000}
-#atemwort.da{opacity:.8}
+#atemwort.da{opacity:.85}
+#atemwort i{display:block;width:132px;height:1px;margin:10px auto 0;background:var(--kupfer);transform:scaleX(0)}
 #fehler{top:42%;font-size:18px}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--linie);border-radius:22px;min-height:44px;padding:0 18px;cursor:pointer}
@@ -34,7 +35,9 @@ button:hover{border-color:var(--kupfer)}
 #auf{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:0 18px 0 14px;background:var(--grund);display:flex;align-items:center;gap:9px;transition:opacity .8s}
 .ruhe #auf{opacity:.35}
 #auf:focus-visible,#auf:hover{opacity:1}
-#menue{position:fixed;right:16px;top:16px;bottom:16px;width:348px;display:flex;flex-direction:column;background:var(--grund);border:1px solid var(--linie);border-radius:20px;overflow:hidden}
+#menue{position:fixed;right:16px;top:16px;bottom:16px;width:348px;display:flex;flex-direction:column;background:var(--grund);border:1px solid var(--linie);border-radius:20px;overflow:hidden;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:opacity .28s,transform .28s cubic-bezier(.2,.7,.2,1),display .28s allow-discrete}
+@starting-style{#menue{opacity:0;transform:translateX(18px)}}
+#menue[hidden]{opacity:0;transform:translateX(18px)}
 #menue header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px 22px}
 #menue h1{font-size:19px;font-weight:500;margin:0}
 #zu{width:44px;padding:0;border-color:transparent;display:grid;place-items:center}
@@ -55,7 +58,17 @@ legend{padding:0;margin-bottom:6px}
 .wahl label,.wahl button{position:relative;display:flex;align-items:center;gap:9px;min-height:44px;padding:6px 12px;border:1px solid var(--linie);border-radius:12px;cursor:pointer;line-height:1.2;text-align:left}
 .wahl label:first-child:nth-last-child(odd){grid-column:1/-1}
 .wahl label:hover,.wahl button:hover{border-color:var(--soft)}
-.wahl label:has(:checked),.wahl button[aria-pressed=true]{border-color:var(--kupfer);background:rgba(213,154,120,.14)}
+.wahl label:has(:checked){border-color:var(--kupfer);background:rgba(213,154,120,.14)}
+.wahl small{display:block;font-size:14px;color:var(--soft);margin-top:3px}
+#stimmungen button{min-height:78px;background-origin:border-box;align-items:flex-end;padding:8px 12px;text-shadow:0 1px 6px #000;transition:border-color .2s}
+#stimmungen button[aria-pressed=true]{border-color:var(--kupfer);box-shadow:inset 0 0 0 1px var(--kupfer)}
+#g-atem .wahl{grid-template-columns:1fr}
+#g-atem .wahl label{grid-column:auto}
+#g-atem .wahl span{display:flex;justify-content:space-between;align-items:baseline;width:100%}
+#g-atem small{margin:0}
+#installieren{grid-column:1/-1}
+#g-mandala .wahl{grid-template-columns:repeat(5,1fr)}
+#g-mandala .wahl label{grid-column:auto;justify-content:center;padding:6px 4px}
 .wahl label:has(:focus-visible){outline:2px solid var(--kupfer);outline-offset:2px}
 .wahl input{position:absolute;opacity:0;pointer-events:none}
 .wahl i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--linie)}
@@ -67,13 +80,16 @@ legend{padding:0;margin-bottom:6px}
  #atemwort{bottom:150px}
  body:has(#menue:not([hidden])) :is(#hinweis,#atemwort){opacity:0}
  #menue{left:8px;right:8px;top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(56%,480px)}
+ #menue[hidden]{transform:translateY(24px)}
+ @starting-style{#menue{transform:translateY(24px)}}
 }
+@media (prefers-reduced-motion:reduce){#menue{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="bild" role="img" aria-label="Seidiger Nebel aus feinen Rauchfäden im schwarzen Raum"></canvas>
 <p id="hinweis">Zieh mit Maus oder Finger durch den Nebel</p>
-<p id="atemwort" aria-hidden="true"></p>
+<p id="atemwort" aria-hidden="true"><span></span><i></i></p>
 <p id="fehler" hidden>Dieser Browser kann den Nebel nicht zeichnen. Er braucht WebGL 2 mit Fließkomma-Texturen.</p>
 <button id="auf" aria-expanded="false" aria-controls="menue">
 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 6h8M15 6h3M2 14h3M10 14h8"/><circle cx="12.5" cy="6" r="2.3"/><circle cx="7.5" cy="14" r="2.3"/></svg>
@@ -87,7 +103,8 @@ Optionen</button>
 <section><h2>Maus und Finger</h2><div id="g-geste"></div></section>
 <section><h2>Farben</h2><div id="g-farben"></div></section>
 <section><h2>Nebel</h2><div id="g-nebel"></div></section>
-<section><h2>Bewegung und Licht</h2><div id="g-bewegung"></div></section>
+<section><h2>Bewegung</h2><div id="g-bewegung"></div></section>
+<section><h2>Licht</h2><div id="g-licht"></div></section>
 <section class="reihe" aria-label="Aktionen"><button id="pause">Pause</button><button id="voll">Vollbild</button><button id="foto">Bild speichern</button><button id="reset">Zurücksetzen</button><button id="installieren" hidden>App installieren</button></section>
 </div>
 </div>
@@ -107,7 +124,9 @@ const REGLER = [ // Gruppe, Kennung, Name, von, bis, Vorgabe
   ['nebel', 'schleier', 'Schleier dazwischen', 0, 100, 25],
   ['bewegung', 'tempo', 'Tempo', 0, 200, ruhigeBewegung ? 25 : 100],
   ['bewegung', 'wirbel', 'Wirbel', 0, 200, 100],
-  ['bewegung', 'funkeln', 'Funkeln', 0, 100, 30],
+  ['licht', 'leuchten', 'Leuchten', 0, 100, 40],
+  ['licht', 'glanz', 'Seidenglanz', 0, 100, 50],
+  ['licht', 'funkeln', 'Funkeln', 0, 100, 30],
 ];
 const FARBWELTEN = { // je Schwade zwei Pigmente
   reel: ['Altrosa und Petrol', [[[.95, .55, .57], [.68, .30, .35]], [[.13, .53, .56], [.43, .71, .69]], [[.97, .49, .30], [.95, .67, .50]], [[.95, .84, .70], [.86, .62, .50]],
@@ -122,8 +141,8 @@ const WAHL = [ // Gruppe, Kennung, Name, Möglichkeiten (erste = Vorgabe)
   ['farben', 'welt', 'Farbwelt', Object.entries(FARBWELTEN).map(([k, [name, f]]) => [k, name, `linear-gradient(135deg,${rgb(f[0][0])} 25%,${rgb(f[1][0])} 55%,${rgb(f[2][0])} 85%)`])],
   ['farben', 'mischung', 'Farben mischen sich', [['tinte', 'wie Tinte'], ['licht', 'wie Licht']]],
   ['farben', 'grund', 'Hintergrund', [['schwarz', 'Schwarz', '#000'], ['sterne', 'Sterne', 'radial-gradient(circle at 35% 40%,#fff 0 7%,transparent 9%),radial-gradient(circle at 68% 65%,#cfd8ff 0 5%,transparent 7%),#000'], ['nacht', 'Nachtblau', 'linear-gradient(#16254a,#050914)'], ['pflaume', 'Pflaume', 'linear-gradient(#3a1836,#12060f)']]],
-  ['mandala', 'spiegel', 'Der Rauch spiegelt sich', [['1', 'Nicht'], ['2', '2-fach'], ['4', '4-fach'], ['6', '6-fach'], ['8', '8-fach']]],
-  ['atem', 'atem', 'Beim Einatmen zieht er sich zusammen', [['aus', 'Aus'], ['ruhig', 'Ruhig: 4 ein, 6 aus'], ['lang', 'Tief: 4 ein, 7 halten, 8 aus'], ['quadrat', 'Quadrat: je 4']]],
+  ['mandala', 'spiegel', 'So oft spiegelt sich der Rauch', [['1', 'Aus'], ['2', '2'], ['4', '4'], ['6', '6'], ['8', '8']]],
+  ['atem', 'atem', 'Beim Einatmen zieht er sich zusammen', [['aus', 'Aus'], ['ruhig', 'Ruhig<small>4 ein, 6 aus</small>'], ['lang', 'Tief<small>4 ein, 7 halten, 8 aus</small>'], ['quadrat', 'Quadrat<small>je 4 Sekunden</small>']]],
   ['geste', 'geste', 'Der Rauch lässt sich', [['wirbel', 'Verwirbeln'], ['sog', 'Anziehen'], ['stoss', 'Wegpusten'], ['malen', 'Zeichnen']]],
   ['nebel', 'form', 'Gebaut aus', [['faden', 'Seidenfäden'], ['teilchen', 'Teilchen']]],
 ];
@@ -135,16 +154,16 @@ const HINWEIS = { wirbel: 'Zieh mit Maus oder Finger durch den Nebel', sog: 'Hal
 let hinweisUhr = 0;
 function hinweis(ms) { $('hinweis').textContent = HINWEIS[wert.geste]; $('hinweis').classList.remove('weg'); clearTimeout(hinweisUhr); hinweisUhr = setTimeout(() => $('hinweis').classList.add('weg'), ms); }
 
-// Stimmungen: welt, mischung, grund, form, kraft, ton, Schwaden (von 12), dichte, schleier, tempo, wirbel, funkeln
+// Stimmungen: welt, mischung, grund, form, kraft, ton, Schwaden (von 12), dichte, schleier, tempo, wirbel, funkeln, leuchten, glanz
 const STIMMUNGEN = {
-  'Dunkle Seide': ['reel', 'tinte', 'schwarz', 'faden', 100, 0, 8, 100, 25, 100, 100, 30],
-  'Mitternacht': ['tiefsee', 'licht', 'nacht', 'faden', 100, -10, 6, 110, 30, 70, 90, 35],
-  'Glutsturm': ['glut', 'licht', 'schwarz', 'faden', 125, 15, 10, 120, 25, 150, 180, 45],
-  'Stille': ['perlmutt', 'tinte', 'schwarz', 'faden', 80, 0, 4, 110, 10, 40, 50, 10],
-  'Sternenstaub': ['nordlicht', 'licht', 'sterne', 'teilchen', 110, 0, 9, 150, 10, 80, 110, 60],
-  'Nebelmeer': ['reel', 'tinte', 'pflaume', 'faden', 100, 0, 11, 130, 80, 60, 80, 20],
+  'Dunkle Seide': ['reel', 'tinte', 'schwarz', 'faden', 100, 0, 8, 100, 25, 100, 100, 30, 40, 50],
+  'Mitternacht': ['tiefsee', 'licht', 'nacht', 'faden', 100, -10, 6, 110, 30, 70, 90, 35, 55, 60],
+  'Glutsturm': ['glut', 'licht', 'schwarz', 'faden', 125, 15, 10, 120, 25, 150, 180, 45, 75, 40],
+  'Stille': ['perlmutt', 'tinte', 'schwarz', 'faden', 80, 0, 4, 110, 10, 40, 50, 10, 25, 80],
+  'Sternenstaub': ['nordlicht', 'licht', 'sterne', 'teilchen', 110, 0, 9, 150, 10, 80, 110, 60, 55, 30],
+  'Nebelmeer': ['reel', 'tinte', 'pflaume', 'faden', 100, 0, 11, 130, 80, 60, 80, 20, 45, 60],
 };
-const FELDER = ['welt', 'mischung', 'grund', 'form', 'kraft', 'ton', 'menge', 'dichte', 'schleier', 'tempo', 'wirbel', 'funkeln'];
+const FELDER = ['welt', 'mischung', 'grund', 'form', 'kraft', 'ton', 'menge', 'dichte', 'schleier', 'tempo', 'wirbel', 'funkeln', 'leuchten', 'glanz'];
 function werte(liste) {                              // an Gerät und ruhige Bewegung anpassen
   const w = Object.fromEntries(FELDER.map((k, i) => [k, liste[i]]));
   w.menge = Math.max(1, Math.round(w.menge / 12 * MAL)); if (klein && w.menge === 5) w.menge = 6;
@@ -160,9 +179,9 @@ function wendeAn(w) {
 function zufall() {
   const aus = l => l[Math.random() * l.length | 0], zw = (a, b) => Math.round(a + Math.random() * (b - a));
   wendeAn(werte([aus(Object.keys(FARBWELTEN).filter(k => k !== wert.welt)), aus(['tinte', 'licht']), aus(['schwarz', 'schwarz', 'sterne', 'nacht', 'pflaume']), aus(['faden', 'faden', 'faden', 'teilchen']),
-    zw(85, 135), zw(-30, 30), zw(4, 11), zw(80, 145), zw(0, 45), zw(45, 140), zw(50, 190), zw(10, 60)]));
+    zw(85, 135), zw(-30, 30), zw(4, 11), zw(80, 145), zw(0, 45), zw(45, 140), zw(50, 190), zw(10, 60), zw(25, 80), zw(20, 90)]));
 }
-$('stimmungen').innerHTML = Object.entries(STIMMUNGEN).map(([name, l]) => `<button data-s="${name}"><i style="background:${WAHL[0][3].find(a => a[0] === l[0])[2]}"></i>${name}</button>`).join('');
+$('stimmungen').innerHTML = Object.entries(STIMMUNGEN).map(([name, l], i) => `<button data-s="${name}" style="background-image:linear-gradient(transparent 35%,rgba(8,6,6,.82)),url(stimmungen.webp),${WAHL[0][3].find(a => a[0] === l[0])[2]};background-position:0 0,0 ${i * 20}%,0 0;background-size:100% 100%,100% 600%,100% 100%">${name}</button>`).join('');
 for (const b of $('stimmungen').children) b.onclick = () => wendeAn(werte(STIMMUNGEN[b.dataset.s]));
 $('zufall').onclick = zufall;
 function markiere() { for (const b of $('stimmungen').children) { const w = werte(STIMMUNGEN[b.dataset.s]); b.setAttribute('aria-pressed', FELDER.every(k => w[k] === wert[k])); } }
@@ -178,7 +197,7 @@ document.addEventListener('visibilitychange', wachhalten);
 function merke() { markiere(); try { localStorage.setItem('nebel', JSON.stringify(wert)); } catch (e) {} }
 for (const [gruppe, id, name, arten] of WAHL) {
   $('g-' + gruppe).insertAdjacentHTML('beforeend', `<fieldset><legend>${name}</legend><div class="wahl">` + arten.map(([k, text, muster]) =>
-    `<label><input type="radio" name="${id}" value="${k}">${muster ? `<i style="background:${muster}"></i>` : ''}${text}</label>`).join('') + '</div></fieldset>');
+    `<label><input type="radio" name="${id}" value="${k}">${muster ? `<i style="background:${muster}"></i>` : ''}<span>${text}</span></label>`).join('') + '</div></fieldset>');
   waehle(id, arten.some(a => a[0] === gespeichert[id]) ? gespeichert[id] : arten[0][0]);
   for (const e of document.getElementsByName(id)) e.addEventListener('change', () => { wert[id] = e.value; merke(); if (id === 'form' || id === 'spiegel') nachmessen(); if (id === 'atem') wachhalten(); if (id === 'geste') hinweis(6000); });
 }
@@ -325,16 +344,21 @@ void main(){
 
 // Haarfeine Fäden: Linien entlang der Strömung, dazwischen weich interpoliert
 const FADEN_V = KOPF + GEO + `
-uniform vec3 uFarbeA[P], uFarbeB[P]; uniform float uMenge, uLicht, uPunkt; uniform int uLagen; out vec4 vT;
+uniform vec3 uFarbeA[P], uFarbeB[P]; uniform vec3 uSonne; uniform float uMenge, uLicht, uPunkt, uGlanz; uniform int uLagen; out vec4 vT;
 float h(float n){ return fract(sin(n*91.345)*47453.5453); }
+vec3 streu(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return vec3(v)/4294967295.; }
 float biegung(vec3 a,vec3 b,vec3 c){ return dot(normalize(c-b+1e-9),normalize(b-a+1e-9)); }
 void main(){
   int j=gl_VertexID, z=gl_InstanceID, p=z/((S-1)*uLagen); z-=p*(S-1)*uLagen;
   if(uDa[p]<.01){ vT=vec4(0); gl_PointSize=1.; gl_Position=vec4(0,0,-2,1); return; }
   int s=z/uLagen; float f=(float(z-s*uLagen)+h(float(z)+.5))/float(uLagen);
+  vec3 zu=vec3(0);
+  if(uPunkt>0.){ zu=streu(uvec3(z,j,p)); f=zu.x*float(S-1)*.9999; s=int(f); f-=float(s); }   // Teilchen frei verstreut, sonst sieht man Reihen
   vec3 a=ort(j,s-1,p), b=ort(j,s,p), c=ort(j,s+1,p), d=ort(j,s+2,p);
   vec3 x=b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a)));
-  vec3 v0=ort(j-1,s,p), v1=ort(j+1,s,p), q=c-b, l=(v1-v0)*.5, B=uBlick*(x-uKam);
+  vec3 v0=ort(j-1,s,p), v1=ort(j+1,s,p), q=c-b, l=(v1-v0)*.5;
+  if(uPunkt>0.) x+=l*(zu.y-.5)*1.6;
+  vec3 B=uBlick*(x-uKam);
   float e=length(B), w=min((uE2[p].w*.75)*uE1[p].w/float(T)/max(length(l),1e-6),2.2)*zug(l,q,p);
   w*=smoothstep(.4,.9,min(biegung(v0,b,v1),biegung(ort(j-1,s+1,p),c,ort(j+1,s+1,p)))); // Knicke verschwinden
   float u=(float(s)+f)/float(S), v=float(j)/float(T), r=h(float(z)*1.7+float(p)*13.1);
@@ -344,13 +368,18 @@ void main(){
   float licht=.55+.4*abs(dot(uBlick*n,normalize(vec3(-.35,.75,.55))))+.35*pow(1.-k,3.);
   float m=.5+.5*sin(u*7.+uE2[p].z*9.+4.*sin(v*9.+uE2[p].z));
   if(uPunkt>0.){                                   // Teilchen statt Linien
-    float g=h(float(z)*.731+float(j)*1.913+float(p)*7.7); t*=7.*g*g*g*g; gl_PointSize=uPunkt*(.7+1.1*g*g);
+    float g=zu.z; t*=7.*g*g*g*g; float gross=step(.988,fract(zu.y*61.)); t*=1.-.6*gross; gl_PointSize=uPunkt*(.65+1.1*g*g+2.6*gross);
   }
-  vec3 farbe=clamp(mix(uFarbeA[p],uFarbeB[p],m*m)*licht,.004,.995);
+  vec3 farbe=mix(uFarbeA[p],uFarbeB[p],m*m)*licht;
+  float gl=dot(normalize(uBlick*l+1e-9),normalize(uSonne-B/e)); gl=uGlanz*pow(max(1.-gl*gl,0.),26.);   // Glanzlicht quer zum Faden wie auf Seide
+  farbe*=1.+uGlanz*.16*cos(6.283*(k*1.3+u*.6+vec3(0,.33,.67)));
+  farbe=mix(farbe,pow(max(farbe,0.),vec3(.68)),.7*gl); t*=(1.+1.5*gl)/(1.+.2*uGlanz);
+  farbe=clamp(farbe*mix(vec3(1),vec3(.66,.8,1.),.65*smoothstep(2.8,6.5,e)),.004,.995);                  // Ferne wird kühler und dunkler
   vT=vec4(uLicht>.5?farbe:-log(farbe),1.)*t;
   gl_Position=-B.z<.12?vec4(0,0,-2,1):vec4(B.xy*uProj,-B.z*.5,-B.z);
 }`;
-const FADEN_F = KOPF + `in vec4 vT; uniform float uPunkt; out vec4 o; void main(){ o=vT; if(uPunkt>0.) o*=smoothstep(.5,.15,length(gl_PointCoord-.5)); }`;
+const FADEN_F = KOPF + `in vec4 vT; uniform float uPunkt; out vec4 o; void main(){ o=vT.a>0.?max(vT,0.):vec4(0);   // an Linienenden rechnet die Karte leicht über den Rand hinaus, negativ gäbe grelle Einzelpunkte
+ if(uPunkt>0.) o*=smoothstep(.5,.15,length(gl_PointCoord-.5)); }`;
 
 const FUNKEN_V = KOPF + GEO + `
 uniform float uAnzahl, uPx, uRand; uniform vec2 uGroesse; uniform mat2 uSpiegel; out vec2 q; out float vS; out vec2 vBild;
@@ -392,9 +421,10 @@ void main(){ o=texture(uT,uv)*.227;
 
 // Farben werden als Pigment gemittelt, nicht als Licht addiert
 const MISCH = KOPF + `
-in vec2 uv; uniform sampler2D uSzene, uWeichT, uNahT; uniform float uKraft, uTon, uBlende, uZeit, uLicht, uSchleier, uSterne; uniform vec2 uGroesse; uniform vec3 uGrund; uniform mat2 uSp[8]; uniform int uKopien; out vec4 o;
-float r1(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
-vec3 pig(vec4 a){ vec3 m=a.rgb/max(a.a,1e-4); return uLicht>.5?m*1.08:exp(-m); }
+in vec2 uv; uniform sampler2D uSzene, uWeichT, uNahT; uniform float uKraft, uTon, uZeit, uLicht, uSchleier, uSterne; uniform vec2 uGroesse, uVersatz; uniform vec3 uGrund; uniform mat2 uSp[8]; uniform int uKopien; out vec4 o;
+float wz(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float wolke(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(wz(i),wz(i+vec2(1,0)),f.x),mix(wz(i+vec2(0,1)),wz(i+1.),f.x),f.y); }
+vec3 pig(vec4 a){ vec3 m=a.rgb/max(a.a,1e-4); return uLicht>.5?min(m,1.)*1.08:exp(-max(m,0.)); }
 vec3 sterne(vec2 p){
   p*=30.; vec2 z=floor(p); vec3 h=fract(sin(vec3(dot(z,vec2(127.1,311.7)),dot(z,vec2(269.5,183.3)),dot(z,vec2(419.2,371.9))))*43758.5453);
   float d=length(p-z-.15-.7*h.xy)*uGroesse.y/30., g=max(uGroesse.y/900.,.8)*(.55+.9*fract(h.z*37.));
@@ -423,9 +453,29 @@ void main(){
   float g=dot(c,vec3(.3,.55,.15));
   c=max(mix(vec3(g),c,uKraft),0.);
   c*=vec3(1.+.16*uTon,1.+.01*uTon,1.-.2*uTon);
-  c+=(uGrund*(.35+.9*uv.y)+(uSterne>0.?uSterne*sterne(gl_FragCoord.xy/uGroesse.y):vec3(0)))*(1.-.85*clamp(I+.6*N,0.,1.));
+  vec2 b=gl_FragCoord.xy/uGroesse.y;
+  float wo=uGrund.r+uGrund.b>.004?wolke(b*1.7+uVersatz*2.+uZeit*.012)*.65+wolke(b*4.1-uZeit*.017+7.)*.35:.5;      // farbige Hintergründe bekommen Tiefe
+  c+=(uGrund*(.35+.9*uv.y)*(.45+1.1*wo)+(uSterne>0.?uSterne*sterne(b+uVersatz*.12):vec3(0)))*(1.-.85*clamp(I+.6*N,0.,1.));
+  o=vec4(c,1);
+}`;
+
+// Leuchten: helle Stellen stufenweise verkleinern, weichzeichnen und wieder hochrechnen
+const KLEINER = KOPF + `in vec2 uv; uniform sampler2D uT; uniform vec2 uR; uniform float uErst; out vec4 o;
+vec3 t(vec2 p){ vec3 c=texture(uT,p).rgb; if(uErst>.5){ float m=max(c.r,max(c.g,c.b)); c*=smoothstep(.1,.75,m)/(1.+.4*m); } return c; }
+void main(){ o=vec4((t(uv)*4.+t(uv+uR)+t(uv-uR)+t(uv+vec2(uR.x,-uR.y))+t(uv+vec2(-uR.x,uR.y)))/8.,1); }`;
+const GROESSER = KOPF + `in vec2 uv; uniform sampler2D uT; uniform vec2 uR; out vec4 o;
+vec3 t(float x,float y){ return texture(uT,uv+vec2(x,y)*uR).rgb; }
+void main(){ o=vec4((t(-2.,0.)+t(2.,0.)+t(0.,-2.)+t(0.,2.)+2.*(t(-1.,1.)+t(1.,1.)+t(1.,-1.)+t(-1.,-1.)))/12.,1); }`;
+const ENDE = KOPF + `in vec2 uv; uniform sampler2D uT, uHof; uniform float uLeuchten, uBlende, uZeit; out vec4 o;
+float z(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+void main(){
+  vec3 c=texture(uT,uv).rgb, h=texture(uHof,uv).rgb*uLeuchten;
+  h/=1.+1.6*max(h.r,max(h.g,h.b)); c+=h*(1.-.5*min(max(c.r,max(c.g,c.b)),1.));                                  // große helle Flächen brennen nicht aus
+  float m=max(c.r,max(c.g,c.b));
+  if(m>.55){ float k=.55+.45*(1.-exp((.55-m)/.8)); c=mix(c*k/m,vec3(1.,.95,.88)*k,.6*smoothstep(1.,3.2,m)); }   // Lichter laufen weich in Creme aus statt hart abzuschneiden
   vec2 v=uv-.5; c*=1.-.5*dot(v,v);
-  o=vec4(c*uBlende+(r1(gl_FragCoord.xy+floor(uZeit*30.)*5.588)-.5)/200.,1);
+  vec2 p=gl_FragCoord.xy+fract(uZeit*7.13)*vec2(311.,173.);
+  o=vec4(c*uBlende+(z(p)+z(p+59.7)-1.)/255.,1);
 }`;
 
 function programm(v, f) {
@@ -444,7 +494,8 @@ function programm(v, f) {
   return { p, u };
 }
 const pSim = programm(VOLL, SIM), pSchleier = programm(SCHLEIER_V, SCHLEIER_F), pFunken = programm(FUNKEN_V, FUNKEN_F), pFaden = programm(FADEN_V, FADEN_F),
-      pWeich = programm(VOLL, WEICH), pMisch = programm(VOLL, MISCH);
+      pWeich = programm(VOLL, WEICH), pMisch = programm(VOLL, MISCH),
+      pKleiner = programm(VOLL, KLEINER), pGroesser = programm(VOLL, GROESSER), pEnde = programm(VOLL, ENDE);
 
 function textur(b, h, intern, format, typ, daten, filter) {
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -616,20 +667,21 @@ const ENGE = Math.log(ruhigeBewegung ? .78 : .58);     // so weit zieht sich der
 let atemzug = 0, atemUhr = 0, atemArt = 'aus', enge = 0, atemPhase = -1, atemDa = 0;
 function atme(roh, dt) {                             // Echtzeit, unabhängig vom Tempo; hin und zurück heben sich genau auf
   if (atemArt !== wert.atem) { atemArt = wert.atem; atemUhr = 0; }
-  let ziel = 0, phase = -1;
+  let ziel = 0, phase = -1, luft = 0;
   if (atemArt !== 'aus') {
     const takt = TAKT[atemArt], runde = takt.reduce((a, b) => a + b);
     let t = (atemUhr += roh) % runde; phase = 0;
     while (t >= takt[phase]) t -= takt[phase++];
     const f = .5 - .5 * Math.cos(Math.PI * t / takt[phase]);
-    ziel = ENGE * [f, 1, 1 - f, 0][phase];
+    luft = [f, 1, 1 - f, 0][phase]; ziel = ENGE * luft;
+    $('atemwort').lastChild.style.transform = `scaleX(${luft.toFixed(4)})`;
   }
   atemDa += ((atemArt !== 'aus') - atemDa) * (1 - Math.exp(-roh));
   const neu = enge + (ziel - enge) * (1 - Math.exp(-roh * 5));
   atemzug = dt > 0 ? Math.max(-3, Math.min(3, (neu - enge) / dt)) : 0; enge = neu;
   if (phase !== atemPhase) {
     atemPhase = phase; const e = $('atemwort'); e.classList.remove('da');
-    if (phase >= 0) setTimeout(() => { if (atemPhase === phase) { e.textContent = WORT[phase]; e.classList.add('da'); } }, 250);
+    if (phase >= 0) setTimeout(() => { if (atemPhase === phase) { e.firstChild.textContent = WORT[phase]; e.classList.add('da'); } }, 250);
   }
 }
 let blick = [1, 0, 0, 0, 1, 0, 0, 0, 1], kam = [0, 0, 0], laeuft = true, letzteRegung = performance.now(), beruehrt = false;
@@ -714,14 +766,22 @@ const spiegelung = Object.fromEntries([1, 2, 4, 6, 8].map(k => {
 }));
 
 // ───────────── Bild ─────────────
+// Was sich nicht gleiten lässt, wechselt hinter einer kurzen Abblende
+const HART = ['spiegel', 'form', 'mischung'], zeigt = Object.fromEntries(HART.map(k => [k, wert[k]]));
+let vorhang = 1;
+function umblenden(roh) {
+  const neu = HART.some(k => zeigt[k] !== wert[k]);
+  vorhang = neu ? Math.max(0, vorhang - roh * 4) : Math.min(1, vorhang + roh * 2);
+  if (neu && !vorhang) for (const k of HART) zeigt[k] = wert[k];
+}
 let lagen = ZWISCHEN, puffer = {}, skala = Math.min(devicePixelRatio || 1, 1.5);
 function groesse() {
   const b = Math.max(2, Math.round(canvas.clientWidth * skala)), h = Math.max(2, Math.round(canvas.clientHeight * skala));
   if (puffer.b === b && puffer.h === h) return;
-  for (const k of ['szene', 'w1', 'w2', 'n1', 'n2']) if (puffer[k]) { gl.deleteTexture(puffer[k].t); gl.deleteFramebuffer(puffer[k].f); }
+  for (const k of Object.values(puffer).flat()) if (k.t) { gl.deleteTexture(k.t); gl.deleteFramebuffer(k.f); }
   canvas.width = b; canvas.height = h;
   const neu = f => ziel(Math.max(1, Math.round(b / f)), Math.max(1, Math.round(h / f)), gl.RGBA16F, gl.HALF_FLOAT, null, gl.LINEAR);
-  puffer = { b, h, szene: neu(1), w1: neu(4), w2: neu(4), n1: neu(4), n2: neu(4) };
+  puffer = { b, h, szene: neu(1), w1: neu(4), w2: neu(4), n1: neu(4), n2: neu(4), bild: neu(1), hof: Array.from({ length: Math.max(3, Math.min(7, Math.round(Math.log2(h / 20)))) }, (_, i) => neu(2 << i)) };   // Hof immer gleich groß im Verhältnis zum Bild
 }
 function weich(von, a, b, runden) {
   gl.useProgram(pWeich.p); gl.uniform1i(pWeich.u.uT, 0); gl.viewport(0, 0, a.b, a.h);
@@ -731,6 +791,20 @@ function weich(von, a, b, runden) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.drawArrays(gl.TRIANGLES, 0, 3); q = z;
   }
 }
+function leuchten() {
+  const { bild, hof } = puffer;
+  gl.useProgram(pKleiner.p); gl.uniform1i(pKleiner.u.uT, 0);
+  hof.forEach((z, i) => {
+    const q = i ? hof[i - 1] : bild; binde(0, q.t); gl.uniform2f(pKleiner.u.uR, 1 / q.b, 1 / q.h); gl.uniform1f(pKleiner.u.uErst, i ? 0 : 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.viewport(0, 0, z.b, z.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  });
+  gl.useProgram(pGroesser.p); gl.uniform1i(pGroesser.u.uT, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.CONSTANT_ALPHA); gl.blendColor(0, 0, 0, .8);
+  for (let i = hof.length - 1; i--;) {
+    const q = hof[i + 1], z = hof[i]; binde(0, q.t); gl.uniform2f(pGroesser.u.uR, .5 / q.b, .5 / q.h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.viewport(0, 0, z.b, z.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  gl.disable(gl.BLEND);
+}
 function geometrie(u) {
   binde(0, posA.t); gl.uniform1i(u.uPos, 0); quellenUniforms(u); gl.uniform1fv(u.uDa, da);
   gl.uniformMatrix3fv(u.uBlick, false, blick); gl.uniform3fv(u.uKam, kam);
@@ -739,9 +813,9 @@ function geometrie(u) {
 function zeichne(blende) {
   groesse();
   let aktiv = P; while (aktiv > 1 && da[aktiv - 1] < .01) aktiv--;
-  const kopien = spiegelung[wert.spiegel];
+  const kopien = spiegelung[zeigt.spiegel];
   const dichte = wert.dichte / 100 * (kopien.length > 1 ? 1 : 1 + .9 * atemDa);   // das Dehnen und Stauchen dünnt den Rauch aus
-  const licht = wert.mischung === 'licht' ? 1 : 0, teilchen = wert.form === 'teilchen';
+  const licht = zeigt.mischung === 'licht' ? 1 : 0, teilchen = zeigt.form === 'teilchen', so = jetzt * .11;
   const g = Math.sin(jetzt * .071) * .07, n = Math.sin(jetzt * .053 + 1) * .05, r = Math.sin(jetzt * .037) * .09;
   kam = [Math.sin(jetzt * .06) * .16, Math.sin(jetzt * .047 + 2) * .1, 0];
   const [cg, sg, cn, sn, cr, sr] = [Math.cos(g), Math.sin(g), Math.cos(n), Math.sin(n), Math.cos(r), Math.sin(r)];
@@ -762,18 +836,19 @@ function zeichne(blende) {
   gl.useProgram(pFaden.p); geometrie(pFaden.u);
   gl.uniform3fv(pFaden.u.uFarbeA, farbeA); gl.uniform3fv(pFaden.u.uFarbeB, farbeB);
   gl.uniform1f(pFaden.u.uMenge, .42 * dichte * puffer.h / 900 * 7 / lagen); gl.uniform1i(pFaden.u.uLagen, lagen);
+  gl.uniform3f(pFaden.u.uSonne, Math.cos(so) * .75, .55 + .3 * Math.sin(so * .7), .5); gl.uniform1f(pFaden.u.uGlanz, wert.glanz / 50);
   gl.uniform1f(pFaden.u.uLicht, licht); gl.uniform1f(pFaden.u.uPunkt, teilchen ? 2.6 * Math.max(puffer.h / canvas.clientHeight, .7) : 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, puffer.szene.f); gl.viewport(0, 0, puffer.b, puffer.h); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArraysInstanced(teilchen ? gl.POINTS : gl.LINE_STRIP, 0, T, aktiv * (S - 1) * lagen);
   gl.disable(gl.BLEND);
   weich(puffer.w1, puffer.w1, puffer.w2, 1); weich(puffer.n1, puffer.n1, puffer.n2, 4);
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, puffer.b, puffer.h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, puffer.bild.f); gl.viewport(0, 0, puffer.b, puffer.h);
   gl.useProgram(pMisch.p); const m = pMisch.u;
   binde(0, puffer.szene.t); binde(1, puffer.w1.t); binde(2, puffer.n1.t);
   gl.uniform1i(m.uSzene, 0); gl.uniform1i(m.uWeichT, 1); gl.uniform1i(m.uNahT, 2);
   gl.uniform2f(m.uGroesse, puffer.b, puffer.h);
-  gl.uniform1f(m.uKraft, wert.kraft / 100 * 1.15); gl.uniform1f(m.uTon, wert.ton / 100); gl.uniform1f(m.uBlende, blende); gl.uniform1f(m.uZeit, jetzt);
+  gl.uniform1f(m.uKraft, wert.kraft / 100 * 1.15); gl.uniform1f(m.uTon, wert.ton / 100); gl.uniform2f(m.uVersatz, kam[0], kam[1]); gl.uniform1f(m.uZeit, jetzt);
   gl.uniform1f(m.uLicht, licht); gl.uniform1f(m.uSchleier, wert.schleier / 25); gl.uniform1f(m.uSterne, sterne); gl.uniform3fv(m.uGrund, grund);
   gl.uniform1i(m.uKopien, kopien.length); gl.uniformMatrix2fv(m.uSp, false, kopien.flat());
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -783,11 +858,16 @@ function zeichne(blende) {
     gl.useProgram(pFunken.p); const f = pFunken.u; geometrie(f);
     binde(1, puffer.w1.t); gl.uniform1i(f.uWeich, 1);
     gl.uniform1f(f.uAnzahl, anzahl); gl.uniform1f(f.uPx, puffer.h / canvas.clientHeight); gl.uniform2f(f.uGroesse, puffer.b, puffer.h);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); gl.blendColor(0, 0, 0, blende);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.uniform1f(f.uRand, kopien.length > 4 ? 1 : 0);
     for (const k of kopien) { gl.uniformMatrix2fv(f.uSpiegel, false, k); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, anzahl); }
     gl.disable(gl.BLEND);
   }
+  leuchten();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, puffer.b, puffer.h);
+  gl.useProgram(pEnde.p); const l = pEnde.u; binde(0, puffer.bild.t); binde(1, puffer.hof[0].t); gl.uniform1i(l.uT, 0); gl.uniform1i(l.uHof, 1);
+  gl.uniform1f(l.uLeuchten, wert.leuchten / 100 * 1.1); gl.uniform1f(l.uBlende, blende); gl.uniform1f(l.uZeit, performance.now() / 1000 % 60);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 // ───────────── Schleife ─────────────
@@ -813,12 +893,15 @@ function auswerten(ms) {
 addEventListener('resize', () => { clearTimeout(uhr); uhr = setTimeout(nachmessen, 400); });
 nachmessen = () => { skala = Math.min(devicePixelRatio || 1, 1.5); lagen = ZWISCHEN; bester = 1e9; proben = -10; vorige = null; messen = true; };
 let foto = false;
-function speichern() {                              // direkt nach dem Zeichnen, sonst ist die Fläche leer
-  foto = false;
+function speichern(hell) {                          // ein Bild in voller Güte zeichnen und sofort sichern, sonst ist die Fläche leer
+  foto = false; const alt = [skala, lagen], lang = Math.max(canvas.clientWidth, canvas.clientHeight);
+  skala = Math.max(skala, Math.min(klein ? 2560 : 3840, gl.getParameter(gl.MAX_TEXTURE_SIZE)) / lang); lagen = ZWISCHEN * 2;
+  zeichne(hell);
   canvas.toBlob(b => {
     if (!b) return;
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'nebel.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
+  [skala, lagen] = alt;
 }
 function bild(t) {
   requestAnimationFrame(bild);
@@ -832,8 +915,9 @@ function bild(t) {
   if (laeuft) atme(Math.min(roh, .25), dt);
   if (dt > 0) schritt(dt);
   gleite(Math.min(1, roh * 2.5));
-  zeichne(blende);
-  if (foto) speichern();
+  umblenden(Math.min(roh, .1));
+  const hell = blende * vorhang * vorhang * (3 - 2 * vorhang);
+  if (foto) speichern(hell); else zeichne(hell);
   if (messen) { fertigRechnen(); auswerten(performance.now() - a); }
   document.body.classList.toggle('ruhe', t - letzteRegung > 3500 && $('menue').hidden);
 }

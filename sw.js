@@ -1,6 +1,6 @@
 // Netz zuerst, damit Änderungen sofort ankommen; ohne Netz läuft die gespeicherte Fassung.
-const LAGER = 'nebel-1';
-const DATEIEN = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const LAGER = 'nebel-2';
+const DATEIEN = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'stimmungen.webp'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(LAGER).then(c => c.addAll(DATEIEN))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('nebel-') && n !== LAGER).map(n => caches.delete(n)))).then(() => self.clients.claim())));
